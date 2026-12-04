@@ -1,6 +1,7 @@
 /// <reference types="vitest" />
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import { configDefaults } from 'vitest/config'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { validateAppServiceBuild } from './scripts/appservice-build-config.js'
@@ -57,6 +58,10 @@ export default defineConfig(({ command, mode }) => {
       globals: true,
       environment: 'jsdom',
       setupFiles: './src/test/setup.js',
+      // Linked Git worktrees are kept under artifacts/ for local review. They
+      // are not part of this application's test suite and can contain stale
+      // copies of tests from other branches.
+      exclude: [...configDefaults.exclude, 'artifacts/**'],
       coverage: {
         provider: 'v8',
         reporter: ['text', 'json', 'html', 'lcov'],
