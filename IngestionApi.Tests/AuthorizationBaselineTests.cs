@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using Api.Endpoints;
+using Api.Infrastructure;
 using Microsoft.Data.Sqlite;
 using Xunit;
 
@@ -124,6 +125,25 @@ public sealed class AuthorizationBaselineTests : IClassFixture<AuthorizationTest
             .Select(item => item.GetProperty("uploadId").GetString())
             .ToArray();
         Assert.Equal(new[] { AuthorizationTestApplication.UploadIdText }, ownerUploadIds);
+        Assert.Equal(1, ownerUploadsBody.RootElement.GetProperty("page").GetInt32());
+        Assert.Equal(Pagination.DefaultPageSize, ownerUploadsBody.RootElement.GetProperty("pageSize").GetInt32());
+        Assert.Equal(1, ownerUploadsBody.RootElement.GetProperty("totalCount").GetInt32());
+
+        foreach (var (path, expectedPageSize) in new[]
+                 {
+                     ("/uploads/mine?page=invalid&pageSize=invalid", Pagination.DefaultPageSize),
+                     ("/uploads/mine?page=-2&pageSize=0", Pagination.DefaultPageSize),
+                     ("/uploads/mine?page=1&pageSize=1000", Pagination.MaxPageSize)
+                 })
+        {
+            using var pagedResponse = await _application.SendAuthenticatedAsync(HttpMethod.Get, path, ownerToken);
+            Assert.Equal(HttpStatusCode.OK, pagedResponse.StatusCode);
+            using var pagedBody = JsonDocument.Parse(await pagedResponse.Content.ReadAsStringAsync());
+            Assert.Equal(1, pagedBody.RootElement.GetProperty("page").GetInt32());
+            Assert.Equal(expectedPageSize, pagedBody.RootElement.GetProperty("pageSize").GetInt32());
+            Assert.Equal(1, pagedBody.RootElement.GetProperty("totalCount").GetInt32());
+            Assert.Single(pagedBody.RootElement.GetProperty("items").EnumerateArray());
+        }
 
         using var ownerSessionsResponse = await _application.SendAuthenticatedAsync(
             HttpMethod.Get,

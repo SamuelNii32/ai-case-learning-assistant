@@ -2354,10 +2354,11 @@ var uploadsMineEndpoint = app.MapGet("/uploads/mine", async (HttpContext ctx, IU
 {
     var me = ctx.GetCurrentUserId() ?? "";
     var query = ctx.Request.Query;
-    var page = ParsePositiveInt(query["page"], 1);
-    var pageSize = ParsePositiveInt(query["pageSize"], Pagination.DefaultPageSize);
-    var rows = await uploadsRepository.ListMineAsync(me, ctx.RequestAborted);
-    var items = rows.Select(r => new
+    var page = Pagination.NormalizePage(ParsePositiveInt(query["page"], 1));
+    var pageSize = Pagination.NormalizePageSize(
+        ParsePositiveInt(query["pageSize"], Pagination.DefaultPageSize));
+    var rows = await uploadsRepository.ListMinePageAsync(me, page, pageSize, ctx.RequestAborted);
+    var items = rows.Items.Select(r => new
     {
         uploadId = r.UploadId,
         name = r.Name ?? "",
@@ -2365,9 +2366,11 @@ var uploadsMineEndpoint = app.MapGet("/uploads/mine", async (HttpContext ctx, IU
         createdAt = r.CreatedAt
     }).ToList();
 
-    var skip = Pagination.Offset(page, pageSize);
-    var pageItems = items.Skip(skip).Take(pageSize).ToList();
-    return Results.Ok(new PagedResult<object>(pageItems.Cast<object>().ToList(), page, pageSize, items.Count));
+    return Results.Ok(new PagedResult<object>(
+        items.Cast<object>().ToList(),
+        rows.Page,
+        rows.PageSize,
+        rows.TotalCount));
 });
 uploadsMineEndpoint.RequireDevelopmentAuth0ApiOrBearer(developmentAuth0ApiEnabled);
 

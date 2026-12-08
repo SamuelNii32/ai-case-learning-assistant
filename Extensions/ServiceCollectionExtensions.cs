@@ -54,7 +54,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(UploadProcessingOptions.Load(configuration));
         services.AddSingleton<IUploadPdfAnalyzer, UploadPdfAnalyzer>();
         services.AddSingleton<IUploadProcessingService, UploadProcessingService>();
-        services.AddSingleton<IUploadRepository, SqliteUploadRepository>();
+        services.AddSingleton<IUploadRepository>(_ => new SqliteUploadRepository(configuration));
         services.AddSingleton<IUserRepository, SqliteUserRepository>();
         services.AddSingleton<IUserIdentityRepository, UserIdentityRepository>();
         services.AddSingleton<ISessionRepository, SqliteSessionRepository>();

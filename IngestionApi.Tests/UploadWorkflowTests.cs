@@ -680,6 +680,8 @@ internal sealed class FakeUploadRepository : IUploadRepository
     public Task<string?> FindAccessibleClassIdAsync(Guid uploadId, string userId, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
     public Task<HashSet<string>> GetOwnedUploadIdsAsync(string userId, CancellationToken cancellationToken = default) => Task.FromResult(new HashSet<string>());
     public Task<List<UploadListRecord>> ListMineAsync(string userId, CancellationToken cancellationToken = default) => Task.FromResult(new List<UploadListRecord>());
+    public Task<PagedResult<UploadListRecord>> ListMinePageAsync(string userId, int page, int pageSize, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new PagedResult<UploadListRecord>([], Pagination.NormalizePage(page), Pagination.NormalizePageSize(pageSize), 0));
     public Task<List<UploadListRecord>> ListAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(new List<UploadListRecord>());
     public Task<string?> GetDisplayNameAsync(Guid uploadId, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
     public Task<List<string>?> DeleteOwnedAsync(Guid uploadId, string userId, CancellationToken cancellationToken = default)
