@@ -21,8 +21,8 @@ public static class UploadEndpoints
 
 
         // POST /uploads
-        app.MapPost("/uploads", (HttpRequest request, HttpContext context, IUploadProcessingService processingService, IIdempotencyRepository idempotencyRepository) =>
-            HandlePostUploadAsync(request, context, processingService, idempotencyRepository))
+        app.MapPost("/uploads", (HttpRequest request, HttpContext context, IUploadProcessingService processingService, IIdempotencyRepository idempotencyRepository, IdempotencyRecoveryVerifier recoveryVerifier) =>
+            HandlePostUploadAsync(request, context, processingService, idempotencyRepository, recoveryVerifier))
         .Accepts<IFormFile>("multipart/form-data")
         .RequireRateLimiting("Upload")
         .Produces(StatusCodes.Status201Created)
@@ -154,7 +154,7 @@ public static class UploadEndpoints
         HttpContext context,
         IUploadProcessingService uploadProcessingService)
     {
-        return await HandlePostUploadAsync(request, context, uploadProcessingService, idempotencyRepository: null);
+        return await HandlePostUploadAsync(request, context, uploadProcessingService, idempotencyRepository: null, recoveryVerifier: null);
     }
 
     public static async Task<IResult> HandlePostUploadAsync(
@@ -162,6 +162,16 @@ public static class UploadEndpoints
         HttpContext context,
         IUploadProcessingService uploadProcessingService,
         IIdempotencyRepository? idempotencyRepository)
+    {
+        return await HandlePostUploadAsync(request, context, uploadProcessingService, idempotencyRepository, recoveryVerifier: null);
+    }
+
+    public static async Task<IResult> HandlePostUploadAsync(
+        HttpRequest request,
+        HttpContext context,
+        IUploadProcessingService uploadProcessingService,
+        IIdempotencyRepository? idempotencyRepository,
+        IdempotencyRecoveryVerifier? recoveryVerifier)
     {
         var ownerId = context.GetCurrentUserId();
         if (string.IsNullOrWhiteSpace(ownerId))
@@ -243,6 +253,30 @@ public static class UploadEndpoints
                 return new StoredJsonResult(statusCode, existing.ResponseBody, location);
             }
 
+            if (existing.Status == "processing" && recoveryVerifier is not null)
+            {
+                var verification = await recoveryVerifier.VerifyAsync(existing, context.RequestAborted);
+                if (verification.Status == IdempotencyRecoveryStatus.VerifiedComplete
+                    && verification.UploadId is Guid recoveredUploadId)
+                {
+                    var recoveredBody = JsonSerializer.Serialize(new { uploadId = recoveredUploadId }, ResponseJsonOptions);
+                    var recovered = await idempotencyRepository.MarkCompletedAsync(
+                        ownerId,
+                        idempotencyKey,
+                        recoveredUploadId,
+                        StatusCodes.Status201Created,
+                        recoveredBody,
+                        CancellationToken.None);
+                    if (recovered)
+                    {
+                        return new StoredJsonResult(
+                            StatusCodes.Status201Created,
+                            recoveredBody,
+                            $"/uploads/{recoveredUploadId}/summary");
+                    }
+                }
+            }
+
             return Results.Conflict(new { error = "An upload with this Idempotency-Key is already processing." });
         }
 
@@ -264,8 +298,21 @@ public static class UploadEndpoints
             return new StoredJsonResult(StatusCodes.Status500InternalServerError, failureBody);
         }
 
-        if (result.Succeeded && result.UploadId == uploadId)
+        if (result.Succeeded)
         {
+            if (result.UploadId != uploadId)
+            {
+                const string failureBody = "{\"error\":\"Upload processing failed.\"}";
+                await idempotencyRepository.MarkFailedAsync(
+                    ownerId,
+                    idempotencyKey,
+                    uploadId,
+                    StatusCodes.Status500InternalServerError,
+                    failureBody,
+                    CancellationToken.None);
+                return new StoredJsonResult(StatusCodes.Status500InternalServerError, failureBody);
+            }
+
             var responseBody = JsonSerializer.Serialize(new { uploadId }, ResponseJsonOptions);
             var completed = await idempotencyRepository.MarkCompletedAsync(
                 ownerId,

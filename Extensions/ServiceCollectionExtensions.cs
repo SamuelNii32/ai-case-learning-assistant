@@ -56,6 +56,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IUploadProcessingService, UploadProcessingService>();
         services.AddSingleton<IUploadRepository>(_ => new SqliteUploadRepository(configuration));
         services.AddSingleton<IIdempotencyRepository>(_ => new SqliteIdempotencyRepository(configuration));
+        services.AddSingleton<IdempotencyRecoveryVerifier>();
         services.AddSingleton<IUserRepository, SqliteUserRepository>();
         services.AddSingleton<IUserIdentityRepository, UserIdentityRepository>();
         services.AddSingleton<ISessionRepository, SqliteSessionRepository>();
