@@ -70,6 +70,15 @@ public static class DatabaseMigrator
             "UploadId", "UserId", "FilePath", "Name", "OriginalFileName", "CreatedAt"
         }, cancellationToken);
 
+        if (await SqliteTableExistsAsync(sourceConn, "IdempotencyRecords", cancellationToken))
+        {
+            await CopyTableAsync(sourceConn, targetConn, "IdempotencyRecords", new[]
+            {
+                "UserId", "IdempotencyKey", "RequestFingerprint", "Status", "UploadId",
+                "StatusCode", "ResponseBody", "CreatedAt", "UpdatedAt"
+            }, cancellationToken);
+        }
+
         await CopyTableAsync(sourceConn, targetConn, "Classes", new[]
         {
             "Id", "InstructorId", "Name", "Description", "JoinCode", "CreatedAt"
@@ -170,6 +179,19 @@ CREATE TABLE IF NOT EXISTS Uploads (
   CreatedAt TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS IdempotencyRecords (
+  UserId TEXT NOT NULL,
+  IdempotencyKey TEXT NOT NULL,
+  RequestFingerprint TEXT NOT NULL,
+  Status TEXT NOT NULL CHECK (Status IN ('processing', 'completed', 'failed')),
+  UploadId TEXT NULL,
+  StatusCode INTEGER NULL,
+  ResponseBody TEXT NULL,
+  CreatedAt TEXT NOT NULL,
+  UpdatedAt TEXT NOT NULL,
+  PRIMARY KEY (UserId, IdempotencyKey)
+);
+
 CREATE TABLE IF NOT EXISTS Classes (
   Id TEXT PRIMARY KEY,
   InstructorId TEXT NOT NULL,
@@ -260,6 +282,7 @@ CREATE TABLE IF NOT EXISTS IndexJobs (
         await using var cmd = target.CreateCommand();
         cmd.CommandText = @"
 TRUNCATE TABLE
+  IdempotencyRecords,
   IndexJobs,
   TutorHelpEvents,
   TutorAnswers,

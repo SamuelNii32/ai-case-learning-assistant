@@ -260,6 +260,19 @@ CREATE TABLE IF NOT EXISTS Uploads (
   CreatedAt TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS IdempotencyRecords (
+  UserId TEXT NOT NULL,
+  IdempotencyKey TEXT NOT NULL,
+  RequestFingerprint TEXT NOT NULL,
+  Status TEXT NOT NULL CHECK (Status IN ('processing', 'completed', 'failed')),
+  UploadId TEXT NULL,
+  StatusCode INTEGER NULL,
+  ResponseBody TEXT NULL,
+  CreatedAt TEXT NOT NULL,
+  UpdatedAt TEXT NOT NULL,
+  PRIMARY KEY (UserId, IdempotencyKey)
+);
+
 CREATE TABLE IF NOT EXISTS Classes (
   Id TEXT PRIMARY KEY,
   InstructorId TEXT NOT NULL,
@@ -399,6 +412,19 @@ CREATE TABLE IF NOT EXISTS Uploads (
   Name TEXT NULL,
   OriginalFileName TEXT NULL,
   CreatedAt TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS IdempotencyRecords (
+  UserId TEXT NOT NULL,
+  IdempotencyKey TEXT NOT NULL,
+  RequestFingerprint TEXT NOT NULL,
+  Status TEXT NOT NULL CHECK (Status IN ('processing', 'completed', 'failed')),
+  UploadId TEXT NULL,
+  StatusCode INTEGER NULL,
+  ResponseBody TEXT NULL,
+  CreatedAt TEXT NOT NULL,
+  UpdatedAt TEXT NOT NULL,
+  PRIMARY KEY (UserId, IdempotencyKey)
 );
 
 CREATE TABLE IF NOT EXISTS Classes (
