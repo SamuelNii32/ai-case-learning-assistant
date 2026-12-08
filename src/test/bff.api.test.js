@@ -46,14 +46,17 @@ describe('BFF-aware API client', () => {
     vi.stubGlobal('fetch', fetchMock)
     const { uploadFile } = await importApi({ bff: true })
 
-    await expect(uploadFile(new FormData())).resolves.toEqual({ uploadId: 'upload-1' })
+    await expect(uploadFile(new FormData(), { idempotencyKey: 'upload-key-1' })).resolves.toEqual({ uploadId: 'upload-1' })
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
       '/uploads',
       expect.objectContaining({
         method: 'POST',
         credentials: 'same-origin',
-        headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'upload-csrf' }),
+        headers: expect.objectContaining({
+          'X-CSRF-TOKEN': 'upload-csrf',
+          'Idempotency-Key': 'upload-key-1',
+        }),
       })
     )
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBeUndefined()

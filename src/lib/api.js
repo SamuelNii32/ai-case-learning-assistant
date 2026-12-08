@@ -313,9 +313,25 @@ export async function listCases() {
   return Array.isArray(payload) ? payload : payload?.items || []
 }
 
-export async function uploadFile(formData) {
+function createUploadIdempotencyKey() {
+  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID()
+
+  if (typeof globalThis.crypto?.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16)
+    globalThis.crypto.getRandomValues(bytes)
+    return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+  }
+
+  throw new Error('This browser cannot generate a secure upload idempotency key.')
+}
+
+export async function uploadFile(formData, { idempotencyKey = createUploadIdempotencyKey() } = {}) {
   const url = makeUrl('/uploads')
-  const res = await requestWithRetry(url, { method: 'POST', body: formData })
+  const res = await requestWithRetry(url, {
+    method: 'POST',
+    body: formData,
+    headers: { 'Idempotency-Key': idempotencyKey },
+  })
   if (res.status === 401) {
     const txt = await res.text().catch(() => '')
     await handleAuthFailure(res, txt, '/uploads')

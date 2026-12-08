@@ -586,6 +586,16 @@ internal sealed class FakeUploadProcessingService(UploadProcessingResult result)
         CallCount++;
         return Task.FromResult(result);
     }
+
+    public Task<UploadProcessingResult> ProcessAsync(
+        string ownerId,
+        IFormFile file,
+        Guid uploadId,
+        CancellationToken cancellationToken = default)
+    {
+        CallCount++;
+        return Task.FromResult(result.Succeeded ? result with { UploadId = uploadId } : result);
+    }
 }
 
 internal sealed class FakeUploadPdfAnalyzer(UploadPdfAnalysis result) : IUploadPdfAnalyzer
