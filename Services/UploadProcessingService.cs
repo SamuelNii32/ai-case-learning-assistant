@@ -10,6 +10,12 @@ public interface IUploadProcessingService
         string ownerId,
         IFormFile file,
         CancellationToken cancellationToken = default);
+
+    Task<UploadProcessingResult> ProcessAsync(
+        string ownerId,
+        IFormFile file,
+        Guid uploadId,
+        CancellationToken cancellationToken = default);
 }
 
 public enum UploadRejectionReason
@@ -158,6 +164,15 @@ public sealed class UploadProcessingService(
         IFormFile file,
         CancellationToken cancellationToken = default)
     {
+        return await ProcessAsync(ownerId, file, Guid.NewGuid(), cancellationToken);
+    }
+
+    public async Task<UploadProcessingResult> ProcessAsync(
+        string ownerId,
+        IFormFile file,
+        Guid uploadId,
+        CancellationToken cancellationToken = default)
+    {
         if (file.Length > options.MaxUploadBytes)
         {
             return UploadProcessingResult.Rejected(
@@ -175,7 +190,6 @@ public sealed class UploadProcessingService(
                 "Only PDF files are supported.");
         }
 
-        var uploadId = Guid.NewGuid();
         var stagingRoot = Path.Combine(Path.GetTempPath(), "casepilot-upload-staging");
         var stagingPath = Path.Combine(stagingRoot, $"{Guid.NewGuid():N}.pdf");
         var durableWriteStarted = false;

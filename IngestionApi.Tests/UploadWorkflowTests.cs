@@ -586,6 +586,16 @@ internal sealed class FakeUploadProcessingService(UploadProcessingResult result)
         CallCount++;
         return Task.FromResult(result);
     }
+
+    public Task<UploadProcessingResult> ProcessAsync(
+        string ownerId,
+        IFormFile file,
+        Guid uploadId,
+        CancellationToken cancellationToken = default)
+    {
+        CallCount++;
+        return Task.FromResult(result.Succeeded ? result with { UploadId = uploadId } : result);
+    }
 }
 
 internal sealed class FakeUploadPdfAnalyzer(UploadPdfAnalysis result) : IUploadPdfAnalyzer
@@ -678,6 +688,7 @@ internal sealed class FakeUploadRepository : IUploadRepository
     public Task<bool> CanAccessAsync(Guid uploadId, string userId, CancellationToken cancellationToken = default) => Task.FromResult(false);
     public Task<bool> CanAccessClassAssignmentAsync(Guid uploadId, string userId, CancellationToken cancellationToken = default) => Task.FromResult(false);
     public Task<string?> FindAccessibleClassIdAsync(Guid uploadId, string userId, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+    public Task<UploadListRecord?> GetByIdAsync(Guid uploadId, CancellationToken cancellationToken = default) => Task.FromResult<UploadListRecord?>(null);
     public Task<HashSet<string>> GetOwnedUploadIdsAsync(string userId, CancellationToken cancellationToken = default) => Task.FromResult(new HashSet<string>());
     public Task<List<UploadListRecord>> ListMineAsync(string userId, CancellationToken cancellationToken = default) => Task.FromResult(new List<UploadListRecord>());
     public Task<PagedResult<UploadListRecord>> ListMinePageAsync(string userId, int page, int pageSize, CancellationToken cancellationToken = default) =>

@@ -11,6 +11,7 @@ public interface IUploadRepository
     Task<bool> CanAccessAsync(Guid uploadId, string userId, CancellationToken cancellationToken = default);
     Task<bool> CanAccessClassAssignmentAsync(Guid uploadId, string userId, CancellationToken cancellationToken = default);
     Task<string?> FindAccessibleClassIdAsync(Guid uploadId, string userId, CancellationToken cancellationToken = default);
+    Task<UploadListRecord?> GetByIdAsync(Guid uploadId, CancellationToken cancellationToken = default);
     Task<HashSet<string>> GetOwnedUploadIdsAsync(string userId, CancellationToken cancellationToken = default);
     Task<List<UploadListRecord>> ListMineAsync(string userId, CancellationToken cancellationToken = default);
     Task<PagedResult<UploadListRecord>> ListMinePageAsync(
@@ -81,6 +82,33 @@ LIMIT 1;
         cmd.AddWithValue("@userId", userId);
 
         return await cmd.ExecuteScalarAsync(cancellationToken) is not null;
+    }
+
+    public async Task<UploadListRecord?> GetByIdAsync(
+        Guid uploadId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var conn = _dbOptions.CreateConnection();
+        await conn.OpenAsync(cancellationToken);
+
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+SELECT UploadId, UserId, Name, OriginalFileName, CreatedAt
+FROM Uploads
+WHERE UPPER(UploadId) = UPPER(@uploadId)
+LIMIT 1;";
+        cmd.AddWithValue("@uploadId", uploadId.ToString());
+
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+            return null;
+
+        return new UploadListRecord(
+            UploadId: Guid.Parse(reader.GetString(0)),
+            UserId: reader.GetString(1),
+            Name: reader.IsDBNull(2) ? null : reader.GetString(2),
+            OriginalFileName: reader.IsDBNull(3) ? null : reader.GetString(3),
+            CreatedAt: reader.GetString(4));
     }
 
     public async Task<bool> CanAccessClassAssignmentAsync(Guid uploadId, string userId, CancellationToken cancellationToken = default)
