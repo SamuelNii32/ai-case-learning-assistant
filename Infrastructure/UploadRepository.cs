@@ -13,6 +13,11 @@ public interface IUploadRepository
     Task<string?> FindAccessibleClassIdAsync(Guid uploadId, string userId, CancellationToken cancellationToken = default);
     Task<HashSet<string>> GetOwnedUploadIdsAsync(string userId, CancellationToken cancellationToken = default);
     Task<List<UploadListRecord>> ListMineAsync(string userId, CancellationToken cancellationToken = default);
+    Task<PagedResult<UploadListRecord>> ListMinePageAsync(
+        string userId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
     Task<List<UploadListRecord>> ListAllAsync(CancellationToken cancellationToken = default);
     Task<string?> GetDisplayNameAsync(Guid uploadId, CancellationToken cancellationToken = default);
     Task<List<string>?> DeleteOwnedAsync(Guid uploadId, string userId, CancellationToken cancellationToken = default);
@@ -23,8 +28,13 @@ public sealed class SqliteUploadRepository : IUploadRepository
     private readonly DatabaseOptions _dbOptions;
 
     public SqliteUploadRepository(IConfiguration configuration)
+        : this(DatabaseOptions.Load(configuration))
     {
-        _dbOptions = DatabaseOptions.Load(configuration);
+    }
+
+    public SqliteUploadRepository(DatabaseOptions databaseOptions)
+    {
+        _dbOptions = databaseOptions;
     }
 
     public async Task CreateAsync(UploadMetadata upload, CancellationToken cancellationToken = default)
@@ -166,6 +176,62 @@ LIMIT 1;";
         }
 
         return list;
+    }
+
+    public async Task<PagedResult<UploadListRecord>> ListMinePageAsync(
+        string userId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        page = Pagination.NormalizePage(page);
+        pageSize = Pagination.NormalizePageSize(pageSize);
+        var offset = Pagination.Offset64(page, pageSize);
+
+        await using var conn = _dbOptions.CreateConnection();
+        await conn.OpenAsync(cancellationToken);
+
+        long totalCount;
+        await using (var countCommand = conn.CreateCommand())
+        {
+            countCommand.CommandText = @"
+SELECT COUNT(*)
+FROM Uploads
+WHERE UserId = @me;";
+            countCommand.AddWithValue("@me", userId);
+            totalCount = Convert.ToInt64(await countCommand.ExecuteScalarAsync(cancellationToken) ?? 0L);
+        }
+
+        var items = new List<UploadListRecord>();
+        await using (var pageCommand = conn.CreateCommand())
+        {
+            pageCommand.CommandText = @"
+SELECT UploadId, UserId, Name, OriginalFileName, CreatedAt
+FROM Uploads
+WHERE UserId = @me
+ORDER BY CreatedAt DESC, UploadId DESC
+LIMIT @limit OFFSET @offset;";
+            pageCommand.AddWithValue("@me", userId);
+            pageCommand.AddWithValue("@limit", pageSize);
+            pageCommand.AddWithValue("@offset", offset);
+
+            await using var reader = await pageCommand.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                items.Add(new UploadListRecord(
+                    UploadId: Guid.Parse(reader.GetString(0)),
+                    UserId: reader.GetString(1),
+                    Name: reader.IsDBNull(2) ? null : reader.GetString(2),
+                    OriginalFileName: reader.IsDBNull(3) ? null : reader.GetString(3),
+                    CreatedAt: reader.GetString(4)));
+            }
+        }
+
+        return new PagedResult<UploadListRecord>(
+            items,
+            page,
+            pageSize,
+            (int)Math.Min(int.MaxValue, totalCount));
     }
 
     public async Task<List<UploadListRecord>> ListAllAsync(CancellationToken cancellationToken = default)
