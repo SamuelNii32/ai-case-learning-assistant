@@ -111,6 +111,7 @@ CREATE TABLE IndexJobs (
         public Task<string?> FindAccessibleClassIdAsync(Guid uploadId, string userId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<HashSet<string>> GetOwnedUploadIdsAsync(string userId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<List<UploadListRecord>> ListMineAsync(string userId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<PagedResult<UploadListRecord>> ListMinePageAsync(string userId, int page, int pageSize, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<List<UploadListRecord>> ListAllAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<string?> GetDisplayNameAsync(Guid uploadId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<List<string>?> DeleteOwnedAsync(Guid uploadId, string userId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
